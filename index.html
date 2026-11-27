@@ -231,6 +231,7 @@
       letter-spacing: -.04em;
       font-variant-numeric: tabular-nums;
     }
+    .percentage-warning { color: var(--red); }
     .kpi-sub { margin-top: 5px; color: var(--muted); font-size: 11px; }
     .kpi:nth-child(2) .kpi-icon { border-color: #f3e3d1; color: var(--amber); background: #fff6ed; }
     .kpi:nth-child(3) .kpi-icon { border-color: #d9ebe4; color: var(--green); background: #eef7f3; }
@@ -306,6 +307,8 @@
     tbody tr:last-child td { border-bottom: 0; }
     tbody tr:hover { background: #f5f8fd; }
     .num { text-align: right; font-variant-numeric: tabular-nums; }
+    tbody tr.percentage-warning-row { background: #fff1f1; }
+    tbody tr.percentage-warning-row:hover { background: #ffe5e5; }
     .status {
       display: inline-flex;
       padding: 5px 8px;
@@ -696,6 +699,7 @@
       byId("freightTotal").textContent = currency.format(freightTotal);
       byId("driverTotal").textContent = currency.format(paidTotal);
       byId("paymentRate").textContent = percent.format(payoutRate);
+      byId("paymentRate").classList.toggle("percentage-warning", payoutRate > 0.35);
       byId("paymentSub").textContent = missingPayments
         ? `${integer.format(missingPayments)} nota(s) sem pagamento informado`
         : "Todos os pagamentos estão informados";
@@ -857,6 +861,8 @@
       byId("emptyState").hidden = rows.length !== 0;
       [...rows].sort((a, b) => b.date - a.date).forEach((item) => {
         const row = document.createElement("tr");
+        const tripRate = item.hasPayment ? item.payment / item.freight : null;
+        if (tripRate > 0.35) row.classList.add("percentage-warning-row");
         appendCell(row, item.dateText);
         appendCell(row, item.note);
         appendCell(row, item.driver);
@@ -865,7 +871,11 @@
         appendCell(row, integer.format(item.deliveries), "num");
         appendCell(row, currency.format(item.freight), "num");
         appendCell(row, item.hasPayment ? currency.format(item.payment) : "—", "num");
-        appendCell(row, item.hasPayment ? percent.format(item.payment / item.freight) : "—", "num");
+        appendCell(
+          row,
+          tripRate == null ? "—" : percent.format(tripRate),
+          tripRate > 0.35 ? "num percentage-warning" : "num"
+        );
         const statusCell = document.createElement("td");
         const badge = document.createElement("span");
         badge.className = `status${item.hasPayment ? "" : " pending"}`;
