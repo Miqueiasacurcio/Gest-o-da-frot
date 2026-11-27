@@ -446,8 +446,8 @@
       <article class="panel">
         <div class="panel-heading">
           <div>
-            <h3>Frete por motorista</h3>
-            <p>Ordenado pelo valor total dos fretes</p>
+            <h3>Entregas por motorista</h3>
+            <p>Quantidade entregue e frete total por motorista</p>
           </div>
         </div>
         <div class="chart bar-chart" id="driverChart"></div>
@@ -472,6 +472,7 @@
               <th>Motorista</th>
               <th>Placa</th>
               <th>Rota</th>
+              <th class="num">Entregas</th>
               <th class="num">Frete</th>
               <th class="num">Pago motorista</th>
               <th class="num">%</th>
@@ -793,14 +794,19 @@
       container.replaceChildren();
       container.className = "chart bar-chart";
       const totals = new Map();
-      rows.forEach((row) => totals.set(row.driver, (totals.get(row.driver) || 0) + row.freight));
-      const data = [...totals.entries()].sort((a, b) => b[1] - a[1]).slice(0, 7);
+      rows.forEach((row) => {
+        if (!totals.has(row.driver)) totals.set(row.driver, { deliveries: 0, freight: 0 });
+        const total = totals.get(row.driver);
+        total.deliveries += row.deliveries;
+        total.freight += row.freight;
+      });
+      const data = [...totals.entries()].sort((a, b) => b[1].deliveries - a[1].deliveries);
       if (!data.length) {
         container.textContent = "Sem dados para exibir.";
         container.classList.add("empty");
         return;
       }
-      const max = Math.max(...data.map((item) => item[1]), 1);
+      const max = Math.max(...data.map((item) => item[1].deliveries), 1);
       data.forEach(([driver, total]) => {
         const row = document.createElement("div");
         row.className = "bar-row";
@@ -812,11 +818,12 @@
         track.className = "bar-track";
         const fill = document.createElement("div");
         fill.className = "bar-fill";
-        fill.style.width = `${Math.max(3, total / max * 100)}%`;
+        fill.style.width = `${Math.max(3, total.deliveries / max * 100)}%`;
         track.append(fill);
         const value = document.createElement("span");
         value.className = "bar-value";
-        value.textContent = currency.format(total);
+        value.textContent = `${integer.format(total.deliveries)} entregas`;
+        value.title = `${integer.format(total.deliveries)} entregas • ${currency.format(total.freight)} em fretes`;
         row.append(name, track, value);
         container.append(row);
       });
@@ -841,6 +848,7 @@
         appendCell(row, item.driver);
         appendCell(row, item.plate);
         appendCell(row, item.route);
+        appendCell(row, integer.format(item.deliveries), "num");
         appendCell(row, currency.format(item.freight), "num");
         appendCell(row, item.hasPayment ? currency.format(item.payment) : "—", "num");
         appendCell(row, item.hasPayment ? percent.format(item.payment / item.freight) : "—", "num");
