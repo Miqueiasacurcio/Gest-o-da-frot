@@ -121,7 +121,7 @@
 
     .filters {
       display: grid;
-      grid-template-columns: repeat(5, minmax(150px, 1fr)) auto;
+      grid-template-columns: repeat(4, minmax(150px, 1fr)) auto;
       align-items: end;
       gap: 13px;
       margin-bottom: 18px;
@@ -143,7 +143,7 @@
     .field select {
       width: 100%;
       height: 40px;
-      padding: 0 30px 0 11px;
+      padding: 0 11px;
       border: 1px solid var(--line);
       border-radius: 10px;
       color: var(--ink);
@@ -154,6 +154,78 @@
     }
     .field select:hover { border-color: #c2cfe0; }
     .field select:focus { border-color: #6191d0; box-shadow: 0 0 0 3px #3177d01c; }
+    .date-picker { position: relative; }
+    .date-range-button {
+      width: 100%;
+      min-height: 40px;
+      padding: 0 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      color: var(--ink);
+      background: #fff;
+      cursor: pointer;
+      font-size: 13px;
+      text-align: left;
+    }
+    .date-range-button:hover { border-color: #c2cfe0; }
+    .date-calendar {
+      position: absolute;
+      z-index: 20;
+      top: calc(100% + 8px);
+      left: 0;
+      width: min(292px, calc(100vw - 48px));
+      padding: 13px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: #fff;
+      box-shadow: 0 12px 32px #10244824;
+    }
+    .calendar-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .calendar-header strong { color: var(--ink); font-size: 13px; text-transform: capitalize; }
+    .calendar-nav {
+      width: 32px;
+      height: 32px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      color: #30425f;
+      background: #fff;
+      cursor: pointer;
+      font-size: 18px;
+    }
+    .calendar-weekdays, .calendar-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+    .calendar-weekdays { margin-bottom: 5px; }
+    .calendar-weekdays span { padding: 5px 0; color: var(--muted); font-size: 10px; text-align: center; }
+    .calendar-day, .calendar-empty {
+      width: 32px;
+      height: 32px;
+      justify-self: center;
+    }
+    .calendar-day {
+      border: 0;
+      border-radius: 8px;
+      color: #30425f;
+      background: transparent;
+      cursor: pointer;
+      font-size: 12px;
+    }
+    .calendar-day:hover { background: #eef4fc; }
+    .calendar-day.in-range { border-radius: 0; color: #075fd2; background: #eaf2fe; }
+    .calendar-day.selected { border-radius: 8px; color: #fff; background: #075fd2; }
+    .calendar-help { margin: 10px 0; color: var(--muted); font-size: 11px; }
+    .calendar-clear {
+      width: 100%;
+      padding: 7px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      color: #46566b;
+      background: #fff;
+      cursor: pointer;
+      font-size: 12px;
+    }
     .reset-button {
       min-height: 40px;
       padding: 0 13px;
@@ -428,12 +500,25 @@
 
     <section class="filters" aria-label="Filtros do dashboard">
       <div class="field">
-        <label for="monthFilter">Mês</label>
-        <select id="monthFilter"><option value="">Todos os meses</option></select>
-      </div>
-      <div class="field">
-        <label for="weekFilter">Semana</label>
-        <select id="weekFilter"><option value="">Todas as semanas</option></select>
+        <label for="dateRangeButton">Período</label>
+        <div class="date-picker">
+          <button class="date-range-button" id="dateRangeButton" type="button" aria-haspopup="dialog" aria-expanded="false">
+            <span id="dateRangeLabel">Todas as datas</span><span aria-hidden="true">▾</span>
+          </button>
+          <div class="date-calendar" id="dateCalendar" role="dialog" aria-label="Selecionar período" hidden>
+            <div class="calendar-header">
+              <button class="calendar-nav" id="previousMonthButton" type="button" aria-label="Mês anterior">‹</button>
+              <strong id="calendarMonthLabel"></strong>
+              <button class="calendar-nav" id="nextMonthButton" type="button" aria-label="Próximo mês">›</button>
+            </div>
+            <div class="calendar-weekdays" aria-hidden="true">
+              <span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span><span>Dom</span>
+            </div>
+            <div class="calendar-days" id="calendarDays"></div>
+            <p class="calendar-help" id="calendarHelp">Selecione a data inicial</p>
+            <button class="calendar-clear" id="clearDateRangeButton" type="button">Limpar período</button>
+          </div>
+        </div>
       </div>
       <div class="field">
         <label for="driverFilter">Motorista</label>
@@ -491,7 +576,7 @@
         <div class="panel-heading">
           <div>
             <h3>Entregas por motorista</h3>
-            <p>Quantidade entregue e frete total por motorista</p>
+            <p>Quantidade entregue, frete total e valor pago por motorista</p>
           </div>
         </div>
         <div class="chart bar-chart" id="driverChart"></div>
@@ -539,30 +624,27 @@
     "use strict";
 
     const CSV_URL = "https://docs.google.com/spreadsheets/d/1d8jfyH7mw-BOtoHbcPp4_ukBNnvwn9gqbmOs3cepRVQ/export?format=csv&gid=839808144";
-    const state = { rows: [] };
+    const state = {
+      rows: [],
+      startDate: "",
+      endDate: "",
+      calendarMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1)
+    };
     const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
     const integer = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
     const percent = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 1 });
-    const monthFormatter = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" });
     const reportDateFormatter = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
 
     const byId = (id) => document.getElementById(id);
-    const filters = ["monthFilter", "weekFilter", "driverFilter", "plateFilter", "routeFilter"];
+    const filters = ["driverFilter", "plateFilter", "routeFilter"];
 
     function dateKey(date) {
       return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
     }
 
-    function weekStart(date) {
-      const start = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-      start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
-      return start;
-    }
-
-    function weekEnd(date) {
-      const end = new Date(date);
-      end.setDate(end.getDate() + 6);
-      return end;
+    function dateFromKey(value) {
+      const [year, month, day] = value.split("-").map(Number);
+      return new Date(year, month - 1, day);
     }
 
     function parseCsv(text) {
@@ -641,16 +723,11 @@
 
         const date = parseDate(dateText);
         if (!date) return null;
-        const start = weekStart(date);
         const paymentText = get(cells, "Pago motorista (R$)");
         const payment = parseBrazilianNumber(paymentText);
         return {
           date,
           dateText,
-          monthKey: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`,
-          monthLabel: monthFormatter.format(date),
-          weekKey: dateKey(start),
-          weekLabel: `${reportDateFormatter.format(start)} a ${reportDateFormatter.format(weekEnd(start))}`,
           driver: get(cells, "Motorista") || "Não informado",
           plate: get(cells, "Placa") || "Não informada",
           route: get(cells, "Viagem / Rota") || "Não informada",
@@ -712,35 +789,19 @@
 
     function populateFilters() {
       const unique = (values) => [...new Set(values)];
-      const months = unique(state.rows.map((row) => row.monthKey))
-        .sort()
-        .map((key) => {
-          const row = state.rows.find((entry) => entry.monthKey === key);
-          return { value: key, label: row.monthLabel };
-        });
-      const weeks = unique(state.rows.map((row) => row.weekKey))
-        .sort()
-        .reverse()
-        .map((key) => {
-          const row = state.rows.find((entry) => entry.weekKey === key);
-          return { value: key, label: row.weekLabel };
-        });
-      populateSelect("monthFilter", months, "Todos os meses");
-      populateSelect("weekFilter", weeks, "Todas as semanas");
       populateSelect("driverFilter", unique(state.rows.map((row) => row.driver)).sort().map((value) => ({ value, label: value })), "Todos os motoristas");
       populateSelect("plateFilter", unique(state.rows.map((row) => row.plate)).sort().map((value) => ({ value, label: value })), "Todas as placas");
       populateSelect("routeFilter", unique(state.rows.map((row) => row.route)).sort().map((value) => ({ value, label: value })), "Todas as rotas");
     }
 
     function filteredRows() {
-      const month = byId("monthFilter").value;
-      const week = byId("weekFilter").value;
+      const endDate = state.endDate || state.startDate;
       const driver = byId("driverFilter").value;
       const plate = byId("plateFilter").value;
       const route = byId("routeFilter").value;
       return state.rows.filter((row) =>
-        (!month || row.monthKey === month) &&
-        (!week || row.weekKey === week) &&
+        (!state.startDate || dateKey(row.date) >= state.startDate) &&
+        (!endDate || dateKey(row.date) <= endDate) &&
         (!driver || row.driver === driver) &&
         (!plate || row.plate === plate) &&
         (!route || row.route === route)
@@ -766,11 +827,17 @@
         ? `${integer.format(missingPayments)} nota(s) sem pagamento informado`
         : "Todos os pagamentos estão informados";
       byId("tableSummary").textContent = `${integer.format(rows.length)} ${rows.length === 1 ? "registro" : "registros"} • ${missingPayments} sem pagamento informado`;
-      byId("printContext").textContent = `Filtros: ${filters.map((id) => {
+      const dateRange = state.startDate && state.endDate
+        ? `Período: ${reportDateFormatter.format(dateFromKey(state.startDate))} a ${reportDateFormatter.format(dateFromKey(state.endDate))}`
+        : state.startDate
+          ? `Data: ${reportDateFormatter.format(dateFromKey(state.startDate))}`
+          : "Todas as datas";
+      const selectedFilters = filters.map((id) => {
         const select = byId(id);
         const label = select.options[0].textContent;
         return select.value ? select.selectedOptions[0].textContent : label;
-      }).join(" • ")}`;
+      });
+      byId("printContext").textContent = `Filtros: ${[dateRange, ...selectedFilters].join(" • ")}`;
       byId("dataNote").textContent = missingPayments
         ? `O percentual principal divide pagamentos registrados pelo frete total (${percent.format(payoutRate)}). Nas notas com pagamento preenchido, o percentual é ${percent.format(rateWithKnownPayments)}. ${integer.format(missingPayments)} nota(s) sem pagamento informado não são tratadas como pagamento zero. Combustível, pedágio e manutenção não estão incluídos; portanto, o saldo após motorista não representa lucro líquido.`
         : `Todos os registros filtrados têm pagamento informado. Combustível, pedágio e manutenção não estão incluídos; portanto, o saldo após motorista não representa lucro líquido.`;
@@ -792,7 +859,7 @@
 
       const totals = new Map();
       rows.forEach((row) => {
-        const key = row.date.toISOString().slice(0, 10);
+        const key = dateKey(row.date);
         if (!totals.has(key)) totals.set(key, { date: row.date, freight: 0, payment: 0 });
         const item = totals.get(key);
         item.freight += row.freight;
@@ -875,10 +942,14 @@
       container.className = "chart bar-chart";
       const totals = new Map();
       rows.forEach((row) => {
-        if (!totals.has(row.driver)) totals.set(row.driver, { deliveries: 0, freight: 0 });
+        if (!totals.has(row.driver)) totals.set(row.driver, { deliveries: 0, freight: 0, payment: 0, paymentsRecorded: 0 });
         const total = totals.get(row.driver);
         total.deliveries += row.deliveries;
         total.freight += row.freight;
+        if (row.payment != null) {
+          total.payment += row.payment;
+          total.paymentsRecorded += 1;
+        }
       });
       const data = [...totals.entries()].sort((a, b) => b[1].deliveries - a[1].deliveries);
       if (!data.length) {
@@ -908,7 +979,11 @@
         freight.className = "bar-value-sub";
         freight.textContent = currency.format(total.freight);
         freight.title = "Total dos fretes";
-        value.append(deliveries, freight);
+        const payment = document.createElement("span");
+        payment.className = "bar-value-sub";
+        payment.textContent = total.paymentsRecorded ? `Pago: ${currency.format(total.payment)}` : "Pago: —";
+        payment.title = "Soma dos pagamentos informados";
+        value.append(deliveries, freight, payment);
         row.append(name, track, value);
         container.append(row);
       });
@@ -953,9 +1028,129 @@
       });
     }
 
+    function updateDateRangeButton() {
+      const label = byId("dateRangeLabel");
+      if (state.startDate && state.endDate) {
+        label.textContent = `${reportDateFormatter.format(dateFromKey(state.startDate))} a ${reportDateFormatter.format(dateFromKey(state.endDate))}`;
+      } else if (state.startDate) {
+        label.textContent = `Data: ${reportDateFormatter.format(dateFromKey(state.startDate))}`;
+      } else {
+        label.textContent = "Todas as datas";
+      }
+    }
+
+    function renderDateCalendar(focusDate) {
+      const year = state.calendarMonth.getFullYear();
+      const month = state.calendarMonth.getMonth();
+      byId("calendarMonthLabel").textContent = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" }).format(state.calendarMonth);
+      const days = byId("calendarDays");
+      days.replaceChildren();
+
+      const firstWeekday = (new Date(year, month, 1).getDay() + 6) % 7;
+      for (let index = 0; index < firstWeekday; index += 1) {
+        const empty = document.createElement("span");
+        empty.className = "calendar-empty";
+        empty.setAttribute("aria-hidden", "true");
+        days.append(empty);
+      }
+
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      for (let day = 1; day <= daysInMonth; day += 1) {
+        const date = new Date(year, month, day);
+        const key = dateKey(date);
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "calendar-day";
+        button.textContent = String(day);
+        button.setAttribute("data-date", key);
+        button.setAttribute("aria-label", reportDateFormatter.format(date));
+        const isStartOrEnd = key === state.startDate || key === state.endDate;
+        const isInRange = state.startDate && state.endDate && key > state.startDate && key < state.endDate;
+        if (isStartOrEnd) button.classList.add("selected");
+        else if (isInRange) button.classList.add("in-range");
+        button.setAttribute("aria-pressed", String(Boolean(isStartOrEnd)));
+        button.addEventListener("click", () => selectCalendarDate(key));
+        days.append(button);
+      }
+
+      if (focusDate) {
+        const selectedDay = days.querySelector(`[data-date="${focusDate}"]`);
+        if (selectedDay) selectedDay.focus();
+      }
+
+      byId("calendarHelp").textContent = state.startDate && !state.endDate
+        ? "Agora selecione a data final"
+        : "Selecione a data inicial";
+    }
+
+    function closeDateCalendar() {
+      byId("dateCalendar").hidden = true;
+      byId("dateRangeButton").setAttribute("aria-expanded", "false");
+    }
+
+    function selectCalendarDate(value) {
+      if (!state.startDate || state.endDate) {
+        state.startDate = value;
+        state.endDate = "";
+      } else if (value < state.startDate) {
+        state.endDate = state.startDate;
+        state.startDate = value;
+      } else {
+        state.endDate = value;
+      }
+
+      updateDateRangeButton();
+      render();
+      if (state.endDate) {
+        closeDateCalendar();
+        byId("dateRangeButton").focus();
+      } else {
+        renderDateCalendar(state.startDate);
+      }
+    }
+
+    byId("dateRangeButton").addEventListener("click", () => {
+      const calendar = byId("dateCalendar");
+      if (!calendar.hidden) {
+        closeDateCalendar();
+        return;
+      }
+      if (state.startDate) state.calendarMonth = dateFromKey(state.startDate);
+      byId("dateRangeButton").setAttribute("aria-expanded", "true");
+      calendar.hidden = false;
+      renderDateCalendar();
+    });
+    byId("previousMonthButton").addEventListener("click", () => {
+      state.calendarMonth = new Date(state.calendarMonth.getFullYear(), state.calendarMonth.getMonth() - 1, 1);
+      renderDateCalendar();
+    });
+    byId("nextMonthButton").addEventListener("click", () => {
+      state.calendarMonth = new Date(state.calendarMonth.getFullYear(), state.calendarMonth.getMonth() + 1, 1);
+      renderDateCalendar();
+    });
+    byId("clearDateRangeButton").addEventListener("click", () => {
+      state.startDate = "";
+      state.endDate = "";
+      updateDateRangeButton();
+      render();
+      renderDateCalendar();
+    });
+    document.addEventListener("click", (event) => {
+      if (!event.target.closest(".date-picker")) closeDateCalendar();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !byId("dateCalendar").hidden) {
+        closeDateCalendar();
+        byId("dateRangeButton").focus();
+      }
+    });
+
     filters.forEach((id) => byId(id).addEventListener("change", render));
     byId("resetButton").addEventListener("click", () => {
       filters.forEach((id) => { byId(id).value = ""; });
+      state.startDate = "";
+      state.endDate = "";
+      updateDateRangeButton();
       render();
     });
     byId("refreshButton").addEventListener("click", loadSheet);
