@@ -121,7 +121,7 @@
 
     .filters {
       display: grid;
-      grid-template-columns: repeat(4, minmax(150px, 1fr)) auto;
+      grid-template-columns: repeat(5, minmax(150px, 1fr)) auto;
       align-items: end;
       gap: 13px;
       margin-bottom: 18px;
@@ -339,6 +339,7 @@
       animation: spin .7s linear infinite;
     }
     @keyframes spin { to { transform: rotate(360deg); } }
+    .print-context { display: none; }
 
     @media (max-width: 900px) {
       .topbar { flex-wrap: wrap; }
@@ -368,6 +369,31 @@
       .legend { flex-direction: column; gap: 5px; }
       .bar-row { grid-template-columns: minmax(75px, 1fr) minmax(50px, 1.2fr) auto; gap: 7px; }
     }
+    @media print {
+      @page { size: landscape; margin: 10mm; }
+      body { background: #fff; color: #14264a; }
+      .topbar { min-height: 0; padding: 0 0 8px; box-shadow: none; }
+      .top-actions, .filters, .notice, .reset-button { display: none !important; }
+      .print-context { display: block; margin: 0 0 12px; color: #526179; font-size: 10px; }
+      main { width: 100%; padding: 14px 0 0; }
+      .intro { margin-bottom: 12px; }
+      .intro h2 { font-size: 20px; }
+      .kpis { gap: 8px; margin-bottom: 10px; }
+      .kpi { min-height: 95px; padding: 12px; }
+      .kpi-value { margin-top: 6px; font-size: 22px; }
+      .charts { grid-template-columns: 1.4fr 1fr; gap: 10px; margin-bottom: 10px; }
+      .panel { padding: 12px; box-shadow: none; break-inside: avoid; }
+      .chart { min-height: 190px; }
+      .table-panel { padding: 0; overflow: visible; }
+      .table-wrap { overflow: visible; }
+      table { width: 100%; white-space: normal; }
+      th { padding: 6px; font-size: 8px; }
+      td { padding: 6px; font-size: 9px; }
+      thead { display: table-header-group; }
+      tr { break-inside: avoid; }
+      .footnote { margin-top: 8px; padding: 8px; }
+      * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
   </style>
 </head>
 <body>
@@ -383,6 +409,7 @@
       <span class="updated" id="updatedAt">Carregando dados...</span>
       <button class="button" id="refreshButton" type="button"><span aria-hidden="true">↻</span> Atualizar</button>
       <label class="button" for="csvFile" title="Importar um arquivo CSV exportado da planilha">Importar CSV</label>
+      <button class="button" id="pdfButton" type="button">Exportar PDF</button>
       <input class="file-input" id="csvFile" type="file" accept=".csv,text/csv">
     </div>
   </header>
@@ -397,11 +424,16 @@
     </section>
 
     <div class="notice" id="notice" role="status" aria-live="polite"></div>
+    <p class="print-context" id="printContext"></p>
 
     <section class="filters" aria-label="Filtros do dashboard">
       <div class="field">
         <label for="monthFilter">Mês</label>
         <select id="monthFilter"><option value="">Todos os meses</option></select>
+      </div>
+      <div class="field">
+        <label for="weekFilter">Semana</label>
+        <select id="weekFilter"><option value="">Todas as semanas</option></select>
       </div>
       <div class="field">
         <label for="driverFilter">Motorista</label>
@@ -512,9 +544,26 @@
     const integer = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
     const percent = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 1 });
     const monthFormatter = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" });
+    const reportDateFormatter = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
 
     const byId = (id) => document.getElementById(id);
-    const filters = ["monthFilter", "driverFilter", "plateFilter", "routeFilter"];
+    const filters = ["monthFilter", "weekFilter", "driverFilter", "plateFilter", "routeFilter"];
+
+    function dateKey(date) {
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    }
+
+    function weekStart(date) {
+      const start = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+      start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+      return start;
+    }
+
+    function weekEnd(date) {
+      const end = new Date(date);
+      end.setDate(end.getDate() + 6);
+      return end;
+    }
 
     function parseCsv(text) {
       const rows = [];
@@ -592,6 +641,7 @@
 
         const date = parseDate(dateText);
         if (!date) return null;
+        const start = weekStart(date);
         const paymentText = get(cells, "Pago motorista (R$)");
         const payment = parseBrazilianNumber(paymentText);
         return {
@@ -599,6 +649,8 @@
           dateText,
           monthKey: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`,
           monthLabel: monthFormatter.format(date),
+          weekKey: dateKey(start),
+          weekLabel: `${reportDateFormatter.format(start)} a ${reportDateFormatter.format(weekEnd(start))}`,
           driver: get(cells, "Motorista") || "Não informado",
           plate: get(cells, "Placa") || "Não informada",
           route: get(cells, "Viagem / Rota") || "Não informada",
@@ -666,7 +718,15 @@
           const row = state.rows.find((entry) => entry.monthKey === key);
           return { value: key, label: row.monthLabel };
         });
+      const weeks = unique(state.rows.map((row) => row.weekKey))
+        .sort()
+        .reverse()
+        .map((key) => {
+          const row = state.rows.find((entry) => entry.weekKey === key);
+          return { value: key, label: row.weekLabel };
+        });
       populateSelect("monthFilter", months, "Todos os meses");
+      populateSelect("weekFilter", weeks, "Todas as semanas");
       populateSelect("driverFilter", unique(state.rows.map((row) => row.driver)).sort().map((value) => ({ value, label: value })), "Todos os motoristas");
       populateSelect("plateFilter", unique(state.rows.map((row) => row.plate)).sort().map((value) => ({ value, label: value })), "Todas as placas");
       populateSelect("routeFilter", unique(state.rows.map((row) => row.route)).sort().map((value) => ({ value, label: value })), "Todas as rotas");
@@ -674,11 +734,13 @@
 
     function filteredRows() {
       const month = byId("monthFilter").value;
+      const week = byId("weekFilter").value;
       const driver = byId("driverFilter").value;
       const plate = byId("plateFilter").value;
       const route = byId("routeFilter").value;
       return state.rows.filter((row) =>
         (!month || row.monthKey === month) &&
+        (!week || row.weekKey === week) &&
         (!driver || row.driver === driver) &&
         (!plate || row.plate === plate) &&
         (!route || row.route === route)
@@ -704,6 +766,11 @@
         ? `${integer.format(missingPayments)} nota(s) sem pagamento informado`
         : "Todos os pagamentos estão informados";
       byId("tableSummary").textContent = `${integer.format(rows.length)} ${rows.length === 1 ? "registro" : "registros"} • ${missingPayments} sem pagamento informado`;
+      byId("printContext").textContent = `Filtros: ${filters.map((id) => {
+        const select = byId(id);
+        const label = select.options[0].textContent;
+        return select.value ? select.selectedOptions[0].textContent : label;
+      }).join(" • ")}`;
       byId("dataNote").textContent = missingPayments
         ? `O percentual principal divide pagamentos registrados pelo frete total (${percent.format(payoutRate)}). Nas notas com pagamento preenchido, o percentual é ${percent.format(rateWithKnownPayments)}. ${integer.format(missingPayments)} nota(s) sem pagamento informado não são tratadas como pagamento zero. Combustível, pedágio e manutenção não estão incluídos; portanto, o saldo após motorista não representa lucro líquido.`
         : `Todos os registros filtrados têm pagamento informado. Combustível, pedágio e manutenção não estão incluídos; portanto, o saldo após motorista não representa lucro líquido.`;
@@ -892,6 +959,7 @@
       render();
     });
     byId("refreshButton").addEventListener("click", loadSheet);
+    byId("pdfButton").addEventListener("click", () => window.print());
     byId("csvFile").addEventListener("change", async (event) => {
       const file = event.target.files && event.target.files[0];
       if (!file) return;
