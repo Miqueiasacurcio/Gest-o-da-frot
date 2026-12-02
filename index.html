@@ -155,6 +155,37 @@
     }
     .field select:hover { border-color: #c2cfe0; }
     .field select:focus { border-color: #6191d0; box-shadow: 0 0 0 3px #3177d01c; }
+    .driver-filter { position: relative; }
+    .driver-filter-button { width: 100%; }
+    .driver-filter-label { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .driver-filter-menu {
+      position: absolute;
+      z-index: 21;
+      top: calc(100% + 8px);
+      left: 0;
+      width: 100%;
+      min-width: 210px;
+      max-height: 230px;
+      overflow-y: auto;
+      padding: 6px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #fff;
+      box-shadow: 0 12px 32px #10244824;
+    }
+    .driver-filter-option {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px;
+      border-radius: 7px;
+      color: var(--ink);
+      cursor: pointer;
+      font-size: 12px;
+    }
+    .driver-filter-option:hover { background: #f3f7fc; }
+    .driver-filter-option input { margin: 0; accent-color: var(--blue); }
+    .driver-filter-empty { padding: 8px; color: var(--muted); font-size: 12px; }
     .date-picker { position: relative; }
     .date-range-button {
       width: 100%;
@@ -361,8 +392,10 @@
     .table-header .panel-heading { margin: 0; }
     .table-wrap { width: 100%; overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; white-space: nowrap; }
+    #tripTable .km-data-column { display: none; }
+    #tripTable.has-km-data .km-data-column { display: table-cell; }
     th {
-      padding: 10px 14px;
+      padding: 8px 7px;
       border-top: 1px solid var(--line);
       border-bottom: 1px solid var(--line);
       color: #71818a;
@@ -374,7 +407,7 @@
       text-transform: uppercase;
     }
     td {
-      padding: 11px 14px;
+      padding: 9px 7px;
       border-bottom: 1px solid #edf1f0;
       color: #39495e;
       font-size: 12px;
@@ -382,18 +415,11 @@
     tbody tr:last-child td { border-bottom: 0; }
     tbody tr:hover { background: #f5f8fd; }
     .num { text-align: right; font-variant-numeric: tabular-nums; }
-    tbody tr.percentage-warning-row { background: #fff1f1; }
-    tbody tr.percentage-warning-row:hover { background: #ffe5e5; }
-    .status {
-      display: inline-flex;
-      padding: 5px 8px;
-      border-radius: 99px;
-      color: #16704f;
-      background: #e9f7f1;
-      font-size: 10px;
-      font-weight: 700;
-    }
-    .status.pending { color: #8a5c14; background: #fff4df; }
+    td.percentage-under-20 { color: #166534; font-weight: 700; }
+    td.percentage-20-33 { color: #15803d; font-weight: 700; }
+    td.percentage-34-35 { color: #a16207; font-weight: 700; }
+    td.percentage-36-50 { color: #dc2626; font-weight: 700; }
+    td.percentage-over-50 { color: #7f1d1d; font-weight: 700; }
     .empty { padding: 35px 14px; color: var(--muted); text-align: center; }
     .footnote {
       margin: 14px 2px 0;
@@ -529,8 +555,16 @@
         </div>
       </div>
       <div class="field">
-        <label for="driverFilter">Motorista</label>
-        <select id="driverFilter"><option value="">Todos os motoristas</option></select>
+        <label for="driverFilterButton">Motorista</label>
+        <div class="driver-filter">
+          <button class="date-range-button driver-filter-button" id="driverFilterButton" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="driverFilterMenu">
+            <span class="driver-filter-label" id="driverFilterLabel">Todos os motoristas</span>
+            <span aria-hidden="true">▾</span>
+          </button>
+          <div class="driver-filter-menu" id="driverFilterMenu" role="group" aria-label="Selecionar motoristas" hidden>
+            <div id="driverFilterOptions"></div>
+          </div>
+        </div>
       </div>
       <div class="field">
         <label for="plateFilter">Placa</label>
@@ -545,7 +579,7 @@
 
     <section class="kpis" aria-label="Indicadores">
       <article class="card kpi">
-        <div class="kpi-label">Viagens <span class="kpi-icon" aria-hidden="true">▤</span></div>
+        <div class="kpi-label">viagens <span class="kpi-icon" aria-hidden="true">▤</span></div>
         <div class="kpi-value" id="tripCount">—</div>
         <div class="kpi-sub" id="tripSub">Registros encontrados</div>
       </article>
@@ -601,7 +635,7 @@
         </div>
       </div>
       <div class="table-wrap">
-        <table>
+        <table id="tripTable">
           <thead>
             <tr>
               <th>Data</th>
@@ -609,11 +643,14 @@
               <th>Motorista</th>
               <th>Placa</th>
               <th>Rota</th>
+              <th class="num km-data-column" title="Quilometragem inicial">KM ini.</th>
+              <th class="num km-data-column" title="Quilometragem final">KM fim</th>
+              <th class="num km-data-column" title="Quilômetros rodados">KM rod.</th>
+              <th class="num km-data-column" title="Valor pago por quilômetro">PG/KM</th>
               <th class="num">Entregas</th>
               <th class="num">Frete</th>
-              <th class="num">Pago motorista</th>
+              <th class="num">PG motorista</th>
               <th class="num">%</th>
-              <th>Pagamento</th>
             </tr>
           </thead>
           <tbody id="tripRows"></tbody>
@@ -636,15 +673,18 @@
       rows: [],
       startDate: "",
       endDate: "",
+      selectedDrivers: new Set(),
       calendarMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1)
     };
     const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
     const integer = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
+    const kilometer = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
     const percent = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 1 });
+    const tableDateFormatter = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit" });
     const reportDateFormatter = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
 
     const byId = (id) => document.getElementById(id);
-    const filters = ["driverFilter", "plateFilter", "routeFilter"];
+    const filters = ["plateFilter", "routeFilter"];
 
     function dateKey(date) {
       return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -739,8 +779,12 @@
           driver: get(cells, "Motorista") || "Não informado",
           plate: get(cells, "Placa") || "Não informada",
           route: get(cells, "Viagem / Rota") || "Não informada",
+          initialKm: parseBrazilianNumber(get(cells, "KM inicial")),
+          finalKm: parseBrazilianNumber(get(cells, "KM final")),
+          drivenKm: parseBrazilianNumber(get(cells, "KM rodados")),
           freight,
           payment,
+          paymentPerKm: parseBrazilianNumber(get(cells, "Valor pago por KM")),
           hasPayment: paymentText !== "",
           deliveries: parseBrazilianNumber(get(cells, "Entregas")) || 0,
           note: get(cells, "Observações") || "—"
@@ -789,28 +833,85 @@
 
     function populateSelect(id, values, label) {
       const select = byId(id);
-      const current = select.value;
-      select.replaceChildren(new Option(label, ""));
+      const current = select.multiple
+        ? [...select.selectedOptions].map((option) => option.value)
+        : select.value;
+      select.replaceChildren();
+      if (!select.multiple) select.add(new Option(label, ""));
       values.forEach((item) => select.add(new Option(item.label, item.value)));
-      if (values.some((item) => item.value === current)) select.value = current;
+      if (select.multiple) {
+        [...select.options].forEach((option) => { option.selected = current.includes(option.value); });
+      } else {
+        select.value = values.some((item) => item.value === current) ? current : "";
+      }
     }
 
     function populateFilters() {
       const unique = (values) => [...new Set(values)];
-      populateSelect("driverFilter", unique(state.rows.map((row) => row.driver)).sort().map((value) => ({ value, label: value })), "Todos os motoristas");
       populateSelect("plateFilter", unique(state.rows.map((row) => row.plate)).sort().map((value) => ({ value, label: value })), "Todas as placas");
       populateSelect("routeFilter", unique(state.rows.map((row) => row.route)).sort().map((value) => ({ value, label: value })), "Todas as rotas");
+      populateDriverFilter();
+    }
+
+    function updateDriverFilterLabel() {
+      const selected = [...state.selectedDrivers];
+      byId("driverFilterLabel").textContent = selected.length === 0
+        ? "Todos os motoristas"
+        : selected.length === 1
+          ? selected[0]
+          : `${selected.length} motoristas selecionados`;
+    }
+
+    function populateDriverFilter() {
+      const endDate = state.endDate || state.startDate;
+      const available = [...new Set(state.rows
+        .filter((row) =>
+          (!state.startDate || dateKey(row.date) >= state.startDate) &&
+          (!endDate || dateKey(row.date) <= endDate)
+        )
+        .map((row) => row.driver))]
+        .sort();
+      const availableSet = new Set(available);
+      state.selectedDrivers = new Set([...state.selectedDrivers].filter((driver) => availableSet.has(driver)));
+
+      const options = byId("driverFilterOptions");
+      options.replaceChildren();
+      if (!available.length) {
+        const empty = document.createElement("div");
+        empty.className = "driver-filter-empty";
+        empty.textContent = state.startDate
+          ? "Nenhum motorista encontrado nesse período."
+          : "Nenhum motorista disponível.";
+        options.append(empty);
+      } else {
+        available.forEach((driver) => {
+          const label = document.createElement("label");
+          label.className = "driver-filter-option";
+          const checkbox = document.createElement("input");
+          checkbox.type = "checkbox";
+          checkbox.value = driver;
+          checkbox.checked = state.selectedDrivers.has(driver);
+          checkbox.addEventListener("change", () => {
+            if (checkbox.checked) state.selectedDrivers.add(driver);
+            else state.selectedDrivers.delete(driver);
+            updateDriverFilterLabel();
+            render();
+          });
+          label.append(checkbox, document.createTextNode(driver));
+          options.append(label);
+        });
+      }
+      updateDriverFilterLabel();
     }
 
     function filteredRows() {
       const endDate = state.endDate || state.startDate;
-      const driver = byId("driverFilter").value;
       const plate = byId("plateFilter").value;
       const route = byId("routeFilter").value;
       return state.rows.filter((row) =>
         (!state.startDate || dateKey(row.date) >= state.startDate) &&
         (!endDate || dateKey(row.date) <= endDate) &&
-        (!driver || row.driver === driver) &&
+        (!state.selectedDrivers.size || state.selectedDrivers.has(row.driver)) &&
         (!plate || row.plate === plate) &&
         (!route || row.route === route)
       );
@@ -840,11 +941,14 @@
         : state.startDate
           ? `Data: ${reportDateFormatter.format(dateFromKey(state.startDate))}`
           : "Todas as datas";
-      const selectedFilters = filters.map((id) => {
-        const select = byId(id);
-        const label = select.options[0].textContent;
-        return select.value ? select.selectedOptions[0].textContent : label;
-      });
+      const selectedFilters = [
+        state.selectedDrivers.size ? [...state.selectedDrivers].join(", ") : "Todos os motoristas",
+        ...filters.map((id) => {
+          const select = byId(id);
+          const label = select.options[0].textContent;
+          return select.value ? select.selectedOptions[0].textContent : label;
+        })
+      ];
       byId("printContext").textContent = `Filtros: ${[dateRange, ...selectedFilters].join(" • ")}`;
       byId("dataNote").textContent = missingPayments
         ? `O percentual principal divide pagamentos registrados pelo frete total (${percent.format(payoutRate)}). Nas notas com pagamento preenchido, o percentual é ${percent.format(rateWithKnownPayments)}. ${integer.format(missingPayments)} nota(s) sem pagamento informado não são tratadas como pagamento zero. Combustível, pedágio e manutenção não estão incluídos; portanto, o saldo após motorista não representa lucro líquido.`
@@ -1007,31 +1111,42 @@
 
     function renderTable(rows) {
       const body = byId("tripRows");
+      const hasKmData = rows.some((item) =>
+        item.initialKm != null || item.finalKm != null || item.drivenKm != null || item.paymentPerKm != null
+      );
+      byId("tripTable").classList.toggle("has-km-data", hasKmData);
       body.replaceChildren();
       byId("emptyState").hidden = rows.length !== 0;
       [...rows].sort((a, b) => b.date - a.date).forEach((item) => {
         const row = document.createElement("tr");
         const tripRate = item.hasPayment ? item.payment / item.freight : null;
-        if (tripRate > 0.35) row.classList.add("percentage-warning-row");
-        appendCell(row, item.dateText);
+        appendCell(row, tableDateFormatter.format(item.date));
         appendCell(row, item.note);
         appendCell(row, item.driver);
         appendCell(row, item.plate);
         appendCell(row, item.route);
+        appendCell(row, item.initialKm == null ? "—" : kilometer.format(item.initialKm), "num km-data-column");
+        appendCell(row, item.finalKm == null ? "—" : kilometer.format(item.finalKm), "num km-data-column");
+        appendCell(row, item.drivenKm == null ? "—" : kilometer.format(item.drivenKm), "num km-data-column");
+        appendCell(row, item.paymentPerKm == null ? "—" : currency.format(item.paymentPerKm), "num km-data-column");
         appendCell(row, integer.format(item.deliveries), "num");
         appendCell(row, currency.format(item.freight), "num");
         appendCell(row, item.hasPayment ? currency.format(item.payment) : "—", "num");
-        appendCell(
+        const percentageCell = appendCell(
           row,
           tripRate == null ? "—" : percent.format(tripRate),
-          tripRate > 0.35 ? "num percentage-warning" : "num"
+          "num"
         );
-        const statusCell = document.createElement("td");
-        const badge = document.createElement("span");
-        badge.className = `status${item.hasPayment ? "" : " pending"}`;
-        badge.textContent = item.hasPayment ? "Informado" : "Pendente";
-        statusCell.append(badge);
-        row.append(statusCell);
+        if (tripRate != null) {
+          const percentagePoints = tripRate * 100;
+          percentageCell.classList.add(
+            percentagePoints < 20 ? "percentage-under-20"
+              : percentagePoints < 34 ? "percentage-20-33"
+                : percentagePoints < 36 ? "percentage-34-35"
+                  : percentagePoints <= 50 ? "percentage-36-50"
+                    : "percentage-over-50"
+          );
+        }
         body.append(row);
       });
     }
@@ -1096,6 +1211,11 @@
       byId("dateRangeButton").setAttribute("aria-expanded", "false");
     }
 
+    function closeDriverFilter() {
+      byId("driverFilterMenu").hidden = true;
+      byId("driverFilterButton").setAttribute("aria-expanded", "false");
+    }
+
     function selectCalendarDate(value) {
       if (!state.startDate || state.endDate) {
         state.startDate = value;
@@ -1108,6 +1228,7 @@
       }
 
       updateDateRangeButton();
+      populateDriverFilter();
       render();
       if (state.endDate) {
         closeDateCalendar();
@@ -1140,25 +1261,37 @@
       state.startDate = "";
       state.endDate = "";
       updateDateRangeButton();
+      populateDriverFilter();
       render();
       renderDateCalendar();
     });
+    byId("driverFilterButton").addEventListener("click", () => {
+      const menu = byId("driverFilterMenu");
+      menu.hidden = !menu.hidden;
+      byId("driverFilterButton").setAttribute("aria-expanded", String(!menu.hidden));
+    });
     document.addEventListener("click", (event) => {
       if (!event.target.closest(".date-picker")) closeDateCalendar();
+      if (!event.target.closest(".driver-filter")) closeDriverFilter();
     });
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape" && !byId("dateCalendar").hidden) {
         closeDateCalendar();
         byId("dateRangeButton").focus();
+      } else if (event.key === "Escape" && !byId("driverFilterMenu").hidden) {
+        closeDriverFilter();
+        byId("driverFilterButton").focus();
       }
     });
 
     filters.forEach((id) => byId(id).addEventListener("change", render));
     byId("resetButton").addEventListener("click", () => {
       filters.forEach((id) => { byId(id).value = ""; });
+      state.selectedDrivers.clear();
       state.startDate = "";
       state.endDate = "";
       updateDateRangeButton();
+      populateDriverFilter();
       render();
     });
     byId("refreshButton").addEventListener("click", loadSheet);
