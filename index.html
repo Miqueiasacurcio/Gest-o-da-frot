@@ -155,10 +155,10 @@
     }
     .field select:hover { border-color: #c2cfe0; }
     .field select:focus { border-color: #6191d0; box-shadow: 0 0 0 3px #3177d01c; }
-    .driver-filter { position: relative; }
-    .driver-filter-button { width: 100%; }
-    .driver-filter-label { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .driver-filter-menu {
+    .multi-filter { position: relative; }
+    .multi-filter-button { width: 100%; }
+    .multi-filter-label { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .multi-filter-menu {
       position: absolute;
       z-index: 21;
       top: calc(100% + 8px);
@@ -173,7 +173,7 @@
       background: #fff;
       box-shadow: 0 12px 32px #10244824;
     }
-    .driver-filter-option {
+    .multi-filter-option {
       display: flex;
       align-items: center;
       gap: 8px;
@@ -183,9 +183,9 @@
       cursor: pointer;
       font-size: 12px;
     }
-    .driver-filter-option:hover { background: #f3f7fc; }
-    .driver-filter-option input { margin: 0; accent-color: var(--blue); }
-    .driver-filter-empty { padding: 8px; color: var(--muted); font-size: 12px; }
+    .multi-filter-option:hover { background: #f3f7fc; }
+    .multi-filter-option input { margin: 0; accent-color: var(--blue); }
+    .multi-filter-empty { padding: 8px; color: var(--muted); font-size: 12px; }
     .date-picker { position: relative; }
     .date-range-button {
       width: 100%;
@@ -556,23 +556,39 @@
       </div>
       <div class="field">
         <label for="driverFilterButton">Motorista</label>
-        <div class="driver-filter">
-          <button class="date-range-button driver-filter-button" id="driverFilterButton" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="driverFilterMenu">
-            <span class="driver-filter-label" id="driverFilterLabel">Todos os motoristas</span>
+        <div class="multi-filter">
+          <button class="date-range-button multi-filter-button" id="driverFilterButton" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="driverFilterMenu">
+            <span class="multi-filter-label" id="driverFilterLabel">Todos os motoristas</span>
             <span aria-hidden="true">▾</span>
           </button>
-          <div class="driver-filter-menu" id="driverFilterMenu" role="group" aria-label="Selecionar motoristas" hidden>
+          <div class="multi-filter-menu" id="driverFilterMenu" role="group" aria-label="Selecionar motoristas" hidden>
             <div id="driverFilterOptions"></div>
           </div>
         </div>
       </div>
       <div class="field">
-        <label for="plateFilter">Placa</label>
-        <select id="plateFilter"><option value="">Todas as placas</option></select>
+        <label for="plateFilterButton">Placa</label>
+        <div class="multi-filter">
+          <button class="date-range-button multi-filter-button" id="plateFilterButton" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="plateFilterMenu">
+            <span class="multi-filter-label" id="plateFilterLabel">Todas as placas</span>
+            <span aria-hidden="true">▾</span>
+          </button>
+          <div class="multi-filter-menu" id="plateFilterMenu" role="group" aria-label="Selecionar placas" hidden>
+            <div id="plateFilterOptions"></div>
+          </div>
+        </div>
       </div>
       <div class="field">
-        <label for="routeFilter">Rota</label>
-        <select id="routeFilter"><option value="">Todas as rotas</option></select>
+        <label for="routeFilterButton">Rota</label>
+        <div class="multi-filter">
+          <button class="date-range-button multi-filter-button" id="routeFilterButton" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="routeFilterMenu">
+            <span class="multi-filter-label" id="routeFilterLabel">Todas as rotas</span>
+            <span aria-hidden="true">▾</span>
+          </button>
+          <div class="multi-filter-menu" id="routeFilterMenu" role="group" aria-label="Selecionar rotas" hidden>
+            <div id="routeFilterOptions"></div>
+          </div>
+        </div>
       </div>
       <button class="reset-button" id="resetButton" type="button">Limpar filtros</button>
     </section>
@@ -674,6 +690,8 @@
       startDate: "",
       endDate: "",
       selectedDrivers: new Set(),
+      selectedPlates: new Set(),
+      selectedRoutes: new Set(),
       calendarMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1)
     };
     const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -684,7 +702,11 @@
     const reportDateFormatter = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
 
     const byId = (id) => document.getElementById(id);
-    const filters = ["plateFilter", "routeFilter"];
+    const multiFilters = [
+      { id: "driverFilter", selectionKey: "selectedDrivers", rowKey: "driver", name: "motoristas selecionados", allLabel: "Todos os motoristas", emptyLabel: "Nenhum motorista encontrado nesse período." },
+      { id: "plateFilter", selectionKey: "selectedPlates", rowKey: "plate", name: "placas selecionadas", allLabel: "Todas as placas", emptyLabel: "Nenhuma placa encontrada nesse período." },
+      { id: "routeFilter", selectionKey: "selectedRoutes", rowKey: "route", name: "rotas selecionadas", allLabel: "Todas as rotas", emptyLabel: "Nenhuma rota encontrada nesse período." }
+    ];
 
     function dateKey(date) {
       return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -831,89 +853,71 @@
       }
     }
 
-    function populateSelect(id, values, label) {
-      const select = byId(id);
-      const current = select.multiple
-        ? [...select.selectedOptions].map((option) => option.value)
-        : select.value;
-      select.replaceChildren();
-      if (!select.multiple) select.add(new Option(label, ""));
-      values.forEach((item) => select.add(new Option(item.label, item.value)));
-      if (select.multiple) {
-        [...select.options].forEach((option) => { option.selected = current.includes(option.value); });
-      } else {
-        select.value = values.some((item) => item.value === current) ? current : "";
-      }
-    }
-
     function populateFilters() {
-      const unique = (values) => [...new Set(values)];
-      populateSelect("plateFilter", unique(state.rows.map((row) => row.plate)).sort().map((value) => ({ value, label: value })), "Todas as placas");
-      populateSelect("routeFilter", unique(state.rows.map((row) => row.route)).sort().map((value) => ({ value, label: value })), "Todas as rotas");
-      populateDriverFilter();
-    }
-
-    function updateDriverFilterLabel() {
-      const selected = [...state.selectedDrivers];
-      byId("driverFilterLabel").textContent = selected.length === 0
-        ? "Todos os motoristas"
-        : selected.length === 1
-          ? selected[0]
-          : `${selected.length} motoristas selecionados`;
-    }
-
-    function populateDriverFilter() {
       const endDate = state.endDate || state.startDate;
-      const available = [...new Set(state.rows
+      const dateRows = state.rows
         .filter((row) =>
           (!state.startDate || dateKey(row.date) >= state.startDate) &&
           (!endDate || dateKey(row.date) <= endDate)
-        )
-        .map((row) => row.driver))]
-        .sort();
-      const availableSet = new Set(available);
-      state.selectedDrivers = new Set([...state.selectedDrivers].filter((driver) => availableSet.has(driver)));
+        );
+      multiFilters.forEach((filter) => {
+        populateMultiFilter(filter, dateRows.map((row) => row[filter.rowKey]));
+      });
+    }
 
-      const options = byId("driverFilterOptions");
+    function updateMultiFilterLabel(filter) {
+      const selected = [...state[filter.selectionKey]];
+      byId(`${filter.id}Label`).textContent = selected.length === 0
+        ? filter.allLabel
+        : selected.length === 1
+          ? selected[0]
+          : `${selected.length} ${filter.name}`;
+    }
+
+    function populateMultiFilter(filter, values) {
+      const available = [...new Set(values)].sort();
+      const selection = state[filter.selectionKey];
+      const availableSet = new Set(available);
+      [...selection].forEach((value) => {
+        if (!availableSet.has(value)) selection.delete(value);
+      });
+
+      const options = byId(`${filter.id}Options`);
       options.replaceChildren();
       if (!available.length) {
         const empty = document.createElement("div");
-        empty.className = "driver-filter-empty";
-        empty.textContent = state.startDate
-          ? "Nenhum motorista encontrado nesse período."
-          : "Nenhum motorista disponível.";
+        empty.className = "multi-filter-empty";
+        empty.textContent = filter.emptyLabel;
         options.append(empty);
       } else {
-        available.forEach((driver) => {
+        available.forEach((value) => {
           const label = document.createElement("label");
-          label.className = "driver-filter-option";
+          label.className = "multi-filter-option";
           const checkbox = document.createElement("input");
           checkbox.type = "checkbox";
-          checkbox.value = driver;
-          checkbox.checked = state.selectedDrivers.has(driver);
+          checkbox.value = value;
+          checkbox.checked = selection.has(value);
           checkbox.addEventListener("change", () => {
-            if (checkbox.checked) state.selectedDrivers.add(driver);
-            else state.selectedDrivers.delete(driver);
-            updateDriverFilterLabel();
+            if (checkbox.checked) selection.add(value);
+            else selection.delete(value);
+            updateMultiFilterLabel(filter);
             render();
           });
-          label.append(checkbox, document.createTextNode(driver));
+          label.append(checkbox, document.createTextNode(value));
           options.append(label);
         });
       }
-      updateDriverFilterLabel();
+      updateMultiFilterLabel(filter);
     }
 
     function filteredRows() {
       const endDate = state.endDate || state.startDate;
-      const plate = byId("plateFilter").value;
-      const route = byId("routeFilter").value;
       return state.rows.filter((row) =>
         (!state.startDate || dateKey(row.date) >= state.startDate) &&
         (!endDate || dateKey(row.date) <= endDate) &&
         (!state.selectedDrivers.size || state.selectedDrivers.has(row.driver)) &&
-        (!plate || row.plate === plate) &&
-        (!route || row.route === route)
+        (!state.selectedPlates.size || state.selectedPlates.has(row.plate)) &&
+        (!state.selectedRoutes.size || state.selectedRoutes.has(row.route))
       );
     }
 
@@ -941,14 +945,10 @@
         : state.startDate
           ? `Data: ${reportDateFormatter.format(dateFromKey(state.startDate))}`
           : "Todas as datas";
-      const selectedFilters = [
-        state.selectedDrivers.size ? [...state.selectedDrivers].join(", ") : "Todos os motoristas",
-        ...filters.map((id) => {
-          const select = byId(id);
-          const label = select.options[0].textContent;
-          return select.value ? select.selectedOptions[0].textContent : label;
-        })
-      ];
+      const selectedFilters = multiFilters.map((filter) => {
+        const selected = [...state[filter.selectionKey]];
+        return selected.length ? selected.join(", ") : filter.allLabel;
+      });
       byId("printContext").textContent = `Filtros: ${[dateRange, ...selectedFilters].join(" • ")}`;
       byId("dataNote").textContent = missingPayments
         ? `O percentual principal divide pagamentos registrados pelo frete total (${percent.format(payoutRate)}). Nas notas com pagamento preenchido, o percentual é ${percent.format(rateWithKnownPayments)}. ${integer.format(missingPayments)} nota(s) sem pagamento informado não são tratadas como pagamento zero. Combustível, pedágio e manutenção não estão incluídos; portanto, o saldo após motorista não representa lucro líquido.`
@@ -1211,9 +1211,9 @@
       byId("dateRangeButton").setAttribute("aria-expanded", "false");
     }
 
-    function closeDriverFilter() {
-      byId("driverFilterMenu").hidden = true;
-      byId("driverFilterButton").setAttribute("aria-expanded", "false");
+    function closeMultiFilter(id) {
+      byId(`${id}Menu`).hidden = true;
+      byId(`${id}Button`).setAttribute("aria-expanded", "false");
     }
 
     function selectCalendarDate(value) {
@@ -1228,7 +1228,7 @@
       }
 
       updateDateRangeButton();
-      populateDriverFilter();
+      populateFilters();
       render();
       if (state.endDate) {
         closeDateCalendar();
@@ -1261,37 +1261,45 @@
       state.startDate = "";
       state.endDate = "";
       updateDateRangeButton();
-      populateDriverFilter();
+      populateFilters();
       render();
       renderDateCalendar();
     });
-    byId("driverFilterButton").addEventListener("click", () => {
-      const menu = byId("driverFilterMenu");
-      menu.hidden = !menu.hidden;
-      byId("driverFilterButton").setAttribute("aria-expanded", String(!menu.hidden));
+    multiFilters.forEach((filter) => {
+      byId(`${filter.id}Button`).addEventListener("click", () => {
+        multiFilters.forEach((otherFilter) => {
+          if (otherFilter.id !== filter.id) closeMultiFilter(otherFilter.id);
+        });
+        const menu = byId(`${filter.id}Menu`);
+        menu.hidden = !menu.hidden;
+        byId(`${filter.id}Button`).setAttribute("aria-expanded", String(!menu.hidden));
+      });
     });
     document.addEventListener("click", (event) => {
       if (!event.target.closest(".date-picker")) closeDateCalendar();
-      if (!event.target.closest(".driver-filter")) closeDriverFilter();
+      if (!event.target.closest(".multi-filter")) {
+        multiFilters.forEach((filter) => closeMultiFilter(filter.id));
+      }
     });
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape" && !byId("dateCalendar").hidden) {
         closeDateCalendar();
         byId("dateRangeButton").focus();
-      } else if (event.key === "Escape" && !byId("driverFilterMenu").hidden) {
-        closeDriverFilter();
-        byId("driverFilterButton").focus();
+      } else if (event.key === "Escape") {
+        const openFilter = multiFilters.find((filter) => !byId(`${filter.id}Menu`).hidden);
+        if (openFilter) {
+          closeMultiFilter(openFilter.id);
+          byId(`${openFilter.id}Button`).focus();
+        }
       }
     });
 
-    filters.forEach((id) => byId(id).addEventListener("change", render));
     byId("resetButton").addEventListener("click", () => {
-      filters.forEach((id) => { byId(id).value = ""; });
-      state.selectedDrivers.clear();
+      multiFilters.forEach((filter) => state[filter.selectionKey].clear());
       state.startDate = "";
       state.endDate = "";
       updateDateRangeButton();
-      populateDriverFilter();
+      populateFilters();
       render();
     });
     byId("refreshButton").addEventListener("click", loadSheet);
