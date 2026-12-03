@@ -445,8 +445,10 @@
     @media (max-width: 900px) {
       .topbar { flex-wrap: wrap; }
       .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .charts { grid-template-columns: 1fr; }
       .chart { min-height: 190px; }
+    }
+    @media (max-width: 700px) {
+      .charts { grid-template-columns: 1fr; }
     }
     @media (max-width: 620px) {
       .topbar { align-items: stretch; flex-direction: column; gap: 5px; padding: 8px 14px 12px; }
@@ -471,28 +473,45 @@
       .bar-row { grid-template-columns: minmax(75px, 1fr) minmax(50px, 1.2fr) auto; gap: 7px; }
     }
     @media print {
-      @page { size: landscape; margin: 10mm; }
-      body { background: #fff; color: #14264a; }
-      .topbar { min-height: 0; padding: 0 0 8px; box-shadow: none; }
+      @page { size: A4 landscape; margin: 5mm; }
+      body { background: #fff; color: #14264a; font-size: 8px; }
+      .topbar { min-height: 0; padding: 0 0 2px; box-shadow: none; }
+      .brand { gap: 7px; }
+      .brand-logo { width: 90px; height: 38px; }
+      .brand-copy { padding-left: 8px; }
+      .brand h1 { font-size: 9px; }
+      .brand p { margin-top: 2px; font-size: 7px; }
       .top-actions, .filters, .notice, .reset-button { display: none !important; }
-      .print-context { display: block; margin: 0 0 12px; color: #526179; font-size: 10px; }
-      main { width: 100%; padding: 14px 0 0; }
-      .intro { margin-bottom: 12px; }
-      .intro h2 { font-size: 20px; }
-      .kpis { gap: 8px; margin-bottom: 10px; }
-      .kpi { min-height: 95px; padding: 12px; }
-      .kpi-value { margin-top: 6px; font-size: 22px; }
-      .charts { grid-template-columns: 1.4fr 1fr; gap: 10px; margin-bottom: 10px; }
-      .panel { padding: 12px; box-shadow: none; break-inside: avoid; }
-      .chart { min-height: 190px; }
-      .table-panel { padding: 0; overflow: visible; }
+      .print-context { display: block; margin: 0 0 3px; color: #526179; font-size: 7px; }
+      main { width: 100%; padding: 0; }
+      .intro { margin-bottom: 4px; break-inside: avoid; }
+      .intro h2 { font-size: 14px; }
+      .intro p { margin-top: 2px; font-size: 8px; }
+      .kpis { gap: 5px; margin-bottom: 5px; break-inside: avoid; }
+      .kpi { min-height: 48px; padding: 5px; }
+      .kpi-label { font-size: 8px; }
+      .kpi-icon { width: 18px; height: 18px; font-size: 8px; }
+      .kpi-value { margin-top: 3px; font-size: 14px; }
+      .kpi-sub { margin-top: 2px; font-size: 7px; }
+      .charts { grid-template-columns: 1.4fr 1fr; gap: 6px; margin-bottom: 5px; break-inside: avoid; }
+      .panel { padding: 6px; box-shadow: none; break-inside: avoid; }
+      .panel-heading { margin-bottom: 4px; }
+      .panel-heading h3 { font-size: 9px; }
+      .panel-heading p { margin-top: 2px; font-size: 7px; }
+      .chart { height: 70px; min-height: 70px; }
+      .bar-chart { gap: 3px; padding: 0; }
+      .bar-row { gap: 4px; font-size: 7px; }
+      .bar-track { height: 4px; }
+      .bar-value-sub { font-size: 6px; }
+      .table-panel { padding: 0; overflow: visible; break-inside: auto; }
+      .table-header { padding: 3px 4px; }
       .table-wrap { overflow: visible; }
-      table { width: 100%; white-space: normal; }
-      th { padding: 6px; font-size: 8px; }
-      td { padding: 6px; font-size: 9px; }
+      table { width: 100%; table-layout: auto; white-space: normal; }
+      th { padding: 2px 3px; font-size: 8px; letter-spacing: 0; line-height: 1.05; }
+      td { padding: 1px 3px; font-size: 8px; line-height: 1.05; }
       thead { display: table-header-group; }
-      tr { break-inside: avoid; }
-      .footnote { margin-top: 8px; padding: 8px; }
+      tr { break-inside: avoid; page-break-inside: avoid; }
+      .footnote { margin-top: 2px; padding: 2px 4px; font-size: 7px; line-height: 1.1; }
       * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     }
   </style>
