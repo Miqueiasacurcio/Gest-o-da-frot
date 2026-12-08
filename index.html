@@ -246,9 +246,24 @@
       cursor: pointer;
       font-size: 12px;
     }
+    .calendar-day.has-trips { position: relative; font-weight: 750; box-shadow: inset 0 0 0 1px #89afe1; }
+    .calendar-day.has-trips::after {
+      position: absolute;
+      bottom: 4px;
+      left: 50%;
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: #075fd2;
+      content: "";
+      transform: translateX(-50%);
+    }
+    .calendar-day.selected.has-trips::after { background: #fff; }
     .calendar-day:hover { background: #eef4fc; }
     .calendar-day.in-range { border-radius: 0; color: #075fd2; background: #eaf2fe; }
     .calendar-day.selected { border-radius: 8px; color: #fff; background: #075fd2; }
+    .calendar-legend { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; color: var(--muted); font-size: 10px; }
+    .calendar-legend-dot { width: 6px; height: 6px; border-radius: 50%; background: #075fd2; }
     .calendar-help { margin: 10px 0; color: var(--muted); font-size: 11px; }
     .calendar-clear {
       width: 100%;
@@ -597,6 +612,7 @@
               <span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span><span>Dom</span>
             </div>
             <div class="calendar-days" id="calendarDays"></div>
+            <p class="calendar-legend"><span class="calendar-legend-dot" aria-hidden="true"></span>Dias com viagem</p>
             <p class="calendar-help" id="calendarHelp">Selecione a data inicial</p>
             <button class="calendar-clear" id="clearDateRangeButton" type="button">Limpar período</button>
           </div>
@@ -1239,6 +1255,7 @@
       days.replaceChildren();
 
       const firstWeekday = (new Date(year, month, 1).getDay() + 6) % 7;
+      const tripDates = new Set(state.rows.map((row) => dateKey(row.date)));
       for (let index = 0; index < firstWeekday; index += 1) {
         const empty = document.createElement("span");
         empty.className = "calendar-empty";
@@ -1255,7 +1272,9 @@
         button.className = "calendar-day";
         button.textContent = String(day);
         button.setAttribute("data-date", key);
-        button.setAttribute("aria-label", reportDateFormatter.format(date));
+        const hasTrips = tripDates.has(key);
+        button.setAttribute("aria-label", `${reportDateFormatter.format(date)}${hasTrips ? ", tem viagem" : ", sem viagem"}`);
+        if (hasTrips) button.classList.add("has-trips");
         const isStartOrEnd = key === state.startDate || key === state.endDate;
         const isInRange = state.startDate && state.endDate && key > state.startDate && key < state.endDate;
         if (isStartOrEnd) button.classList.add("selected");
