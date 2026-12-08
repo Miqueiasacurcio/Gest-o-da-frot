@@ -365,27 +365,47 @@
     .dot.orange { background: #ed7808; }
 
     .chart { min-height: 245px; }
-    .bar-chart { display: flex; flex-direction: column; gap: 13px; padding: 4px 0; }
+    .bar-chart { display: flex; flex-direction: column; gap: 6px; padding: 4px 0; }
     .bar-row {
       display: grid;
       grid-template-columns: minmax(90px, 1fr) minmax(70px, 2fr) auto;
+      grid-template-rows: auto auto auto;
       align-items: center;
-      gap: 10px;
+      gap: 3px 8px;
+      padding: 7px 8px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: #fff;
+      box-shadow: 0 2px 6px #10244808;
       font-size: 11px;
     }
-    .bar-name { overflow: hidden; color: #52666d; text-overflow: ellipsis; white-space: nowrap; }
-    .bar-track { height: 8px; overflow: hidden; border-radius: 99px; background: #edf2f1; }
-    .bar-fill { height: 100%; min-width: 2px; border-radius: inherit; background: linear-gradient(90deg, #478ce3, #0755bd); }
-    .bar-value {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-end;
-      color: #344b50;
-      font-weight: 700;
-      font-variant-numeric: tabular-nums;
+    .bar-name {
+      grid-column: 1;
+      grid-row: 1;
+      justify-self: start;
+      max-width: 100%;
+      overflow: hidden;
+      color: #52666d;
+      text-overflow: ellipsis;
       white-space: nowrap;
     }
-    .bar-value-sub { color: var(--muted); font-size: 10px; font-weight: 500; }
+    .bar-track { grid-column: 2; grid-row: 1; height: 8px; overflow: hidden; border-radius: 99px; background: #edf2f1; }
+    .bar-fill { height: 100%; min-width: 2px; border-radius: inherit; background: linear-gradient(90deg, #478ce3, #0755bd); }
+    .bar-deliveries { grid-column: 3; grid-row: 1; justify-self: end; color: #344b50; font-weight: 700; white-space: nowrap; }
+    .bar-value-sub { grid-column: 3; justify-self: end; color: var(--muted); font-size: 10px; font-weight: 500; white-space: nowrap; }
+    .bar-freight { grid-row: 2; }
+    .bar-payment-line {
+      grid-column: 1 / -1;
+      grid-row: 3;
+      display: grid;
+      grid-template-columns: minmax(0, 1.4fr) minmax(16px, 1fr) auto;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+    }
+    .bar-pix { grid-column: 1; overflow-wrap: anywhere; color: var(--muted); font-size: 9px; font-weight: 500; }
+    .bar-separator { grid-column: 2; color: #9aa8bb; text-align: center; white-space: nowrap; }
+    .bar-payment { grid-column: 3; }
 
     .table-panel { padding: 0; overflow: hidden; }
     .table-header { padding: 18px 19px 14px; }
@@ -470,7 +490,7 @@
       .panel { padding: 14px; }
       .table-panel { padding: 0; }
       .legend { flex-direction: column; gap: 5px; }
-      .bar-row { grid-template-columns: minmax(75px, 1fr) minmax(50px, 1.2fr) auto; gap: 7px; }
+      .bar-row { grid-template-columns: minmax(75px, 1fr) minmax(50px, 1.2fr) auto; gap: 3px 6px; padding: 6px; }
     }
     @media print {
       @page { size: A4 landscape; margin: 5mm; }
@@ -510,7 +530,7 @@
         transform-origin: top left;
       }
       .bar-chart { gap: 1px; padding: 0; }
-      .bar-row { gap: 3px; font-size: 6px; line-height: 1; }
+      .bar-row { gap: 1px 3px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; font-size: 6px; line-height: 1; }
       .bar-track { height: 3px; }
       .bar-value-sub { display: none; }
       .table-panel { padding: 0; overflow: visible; break-inside: auto; }
@@ -624,7 +644,7 @@
 
     <section class="kpis" aria-label="Indicadores">
       <article class="card kpi">
-        <div class="kpi-label">viagens <span class="kpi-icon" aria-hidden="true">▤</span></div>
+        <div class="kpi-label">Viagens / Notas <span class="kpi-icon" aria-hidden="true">▤</span></div>
         <div class="kpi-value" id="tripCount">—</div>
         <div class="kpi-sub" id="tripSub">Registros encontrados</div>
       </article>
@@ -810,10 +830,12 @@
 
       const headers = allRows[headerIndex].map((value) => value.trim());
       const index = (name) => headers.indexOf(name);
+      const pixIndex = headers.findIndex((header) => ["pix", "chave pix"].includes(header.toLocaleLowerCase("pt-BR")));
       const get = (row, name) => {
         const position = index(name);
         return position < 0 ? "" : (row[position] || "").trim();
       };
+      const getPix = (row) => pixIndex < 0 ? "" : (row[pixIndex] || "").trim();
 
       return allRows.slice(headerIndex + 1).map((cells) => {
         const dateText = get(cells, "Data");
@@ -828,6 +850,7 @@
           date,
           dateText,
           driver: get(cells, "Motorista") || "Não informado",
+          pix: getPix(cells),
           plate: get(cells, "Placa") || "Não informada",
           route: get(cells, "Viagem / Rota") || "Não informada",
           initialKm: parseBrazilianNumber(get(cells, "KM inicial")),
@@ -954,13 +977,14 @@
       const rows = filteredRows();
       const freightTotal = rows.reduce((sum, row) => sum + row.freight, 0);
       const paidTotal = rows.reduce((sum, row) => sum + (row.payment == null ? 0 : row.payment), 0);
+      const notesTotal = rows.reduce((sum, row) => sum + row.deliveries, 0);
       const paidFreight = rows.reduce((sum, row) => sum + (row.hasPayment ? row.freight : 0), 0);
       const missingPayments = rows.filter((row) => !row.hasPayment).length;
       const payoutRate = freightTotal ? paidTotal / freightTotal : 0;
       const rateWithKnownPayments = paidFreight ? paidTotal / paidFreight : 0;
 
       byId("tripCount").textContent = integer.format(rows.length);
-      byId("tripSub").textContent = rows.length === 1 ? "Nota / viagem encontrada" : "Notas / viagens encontradas";
+      byId("tripSub").textContent = `${integer.format(notesTotal)} ${notesTotal === 1 ? "nota" : "notas"} entregues`;
       byId("freightTotal").textContent = currency.format(freightTotal);
       byId("driverTotal").textContent = currency.format(paidTotal);
       byId("paymentRate").textContent = percent.format(payoutRate);
@@ -1081,12 +1105,20 @@
       const container = byId("driverChart");
       container.replaceChildren();
       container.className = "chart bar-chart";
+      const pixByPlate = new Map();
+      state.rows.forEach((row) => {
+        if (!row.pix) return;
+        if (!pixByPlate.has(row.plate)) pixByPlate.set(row.plate, new Set());
+        pixByPlate.get(row.plate).add(row.pix);
+      });
       const totals = new Map();
       rows.forEach((row) => {
-        if (!totals.has(row.driver)) totals.set(row.driver, { deliveries: 0, freight: 0, payment: 0, paymentsRecorded: 0 });
+        if (!totals.has(row.driver)) totals.set(row.driver, { deliveries: 0, freight: 0, payment: 0, paymentsRecorded: 0, pixKeys: new Set() });
         const total = totals.get(row.driver);
         total.deliveries += row.deliveries;
         total.freight += row.freight;
+        const pixKeys = row.pix ? [row.pix] : pixByPlate.get(row.plate) || [];
+        pixKeys.forEach((pix) => total.pixKeys.add(pix));
         if (row.payment != null) {
           total.payment += row.payment;
           total.paymentsRecorded += 1;
@@ -1099,33 +1131,46 @@
         return;
       }
       const max = Math.max(...data.map((item) => item[1].deliveries), 1);
-      data.forEach(([driver, total]) => {
+      data.forEach(([driverNameText, total]) => {
         const row = document.createElement("div");
         row.className = "bar-row";
         const name = document.createElement("span");
         name.className = "bar-name";
-        name.textContent = driver;
-        name.title = driver;
+        name.textContent = driverNameText;
+        name.title = driverNameText;
+        row.append(name);
         const track = document.createElement("div");
         track.className = "bar-track";
         const fill = document.createElement("div");
         fill.className = "bar-fill";
         fill.style.width = `${Math.max(3, total.deliveries / max * 100)}%`;
         track.append(fill);
-        const value = document.createElement("span");
-        value.className = "bar-value";
+        row.append(track);
         const deliveries = document.createElement("span");
+        deliveries.className = "bar-deliveries";
         deliveries.textContent = `${integer.format(total.deliveries)} entregas`;
         const freight = document.createElement("span");
-        freight.className = "bar-value-sub";
+        freight.className = "bar-value-sub bar-freight";
         freight.textContent = currency.format(total.freight);
         freight.title = "Total dos fretes";
         const payment = document.createElement("span");
-        payment.className = "bar-value-sub";
+        payment.className = "bar-value-sub bar-payment";
         payment.textContent = total.paymentsRecorded ? `Pago: ${currency.format(total.payment)}` : "Pago: —";
         payment.title = "Soma dos pagamentos informados";
-        value.append(deliveries, freight, payment);
-        row.append(name, track, value);
+        const paymentLine = document.createElement("div");
+        paymentLine.className = "bar-payment-line";
+        if (total.pixKeys.size) {
+          const pix = document.createElement("span");
+          pix.className = "bar-pix";
+          pix.textContent = `Pix: ${[...total.pixKeys].join(", ")}`;
+          const separator = document.createElement("span");
+          separator.className = "bar-separator";
+          separator.textContent = "-------";
+          separator.setAttribute("aria-hidden", "true");
+          paymentLine.append(pix, separator);
+        }
+        paymentLine.append(payment);
+        row.append(deliveries, freight, paymentLine);
         container.append(row);
       });
     }
