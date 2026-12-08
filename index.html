@@ -360,7 +360,7 @@
 
     .charts {
       display: grid;
-      grid-template-columns: minmax(0, 1.45fr) minmax(320px, .85fr);
+      grid-template-columns: minmax(0, 1.3fr) minmax(340px, 1fr);
       gap: 17px;
       margin-bottom: 18px;
     }
@@ -379,7 +379,8 @@
     .dot { width: 8px; height: 8px; border-radius: 50%; background: #075fd2; }
     .dot.orange { background: #ed7808; }
 
-    .chart { min-height: 245px; }
+    .chart { min-height: 280px; }
+    #dailyChart { overflow-x: auto; overflow-y: hidden; }
     .bar-chart { display: flex; flex-direction: column; gap: 6px; padding: 4px 0; }
     .bar-row {
       display: grid;
@@ -479,7 +480,7 @@
     @media (max-width: 900px) {
       .topbar { flex-wrap: wrap; }
       .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .chart { min-height: 190px; }
+      .chart { min-height: 260px; }
     }
     @media (max-width: 700px) {
       .charts { grid-template-columns: 1fr; }
@@ -507,7 +508,7 @@
       .bar-row { grid-template-columns: minmax(75px, 1fr) minmax(50px, 1.2fr) auto; gap: 3px 6px; padding: 6px; }
     }
     @media print {
-      @page { size: A4 landscape; margin: 5mm; }
+      @page { size: A4 portrait; margin: 8mm; }
       body { background: #fff; color: #14264a; font-size: 8px; }
       .topbar { min-height: 0; padding: 0 0 2px; box-shadow: none; }
       .brand { gap: 7px; }
@@ -527,26 +528,25 @@
       .kpi-icon { width: 18px; height: 18px; font-size: 8px; }
       .kpi-value { margin-top: 3px; font-size: 14px; }
       .kpi-sub { margin-top: 2px; font-size: 7px; }
-      .charts { grid-template-columns: 1.4fr 1fr; gap: 6px; margin-bottom: 5px; break-inside: avoid; }
+      .charts { grid-template-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 10px; break-inside: auto; }
       .panel { padding: 6px; box-shadow: none; break-inside: avoid; }
-      .panel-heading { margin-bottom: 4px; }
-      .panel-heading h3 { font-size: 9px; }
-      .panel-heading p { margin-top: 2px; font-size: 7px; }
-      .chart { height: 70px; min-height: 70px; overflow: hidden; }
-      #dailyChart { position: relative; }
+      .charts > .panel { break-inside: auto; }
+      .panel-heading { margin-bottom: 8px; }
+      .panel-heading h3 { font-size: 10px; }
+      .panel-heading p { margin-top: 2px; font-size: 8px; }
+      .legend { gap: 8px; font-size: 8px; }
+      .chart { height: auto; min-height: 280px; overflow: visible; }
       #dailyChart svg {
-        position: absolute;
-        top: 0;
-        left: 0;
+        position: static;
         width: 100%;
-        height: 245px;
-        transform: scaleY(.28);
-        transform-origin: top left;
+        height: 280px;
+        transform: none;
       }
       .bar-chart { gap: 1px; padding: 0; }
-      .bar-row { gap: 1px 3px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; font-size: 6px; line-height: 1; }
-      .bar-track { height: 3px; }
-      .bar-value-sub { display: none; }
+      .bar-row { gap: 2px 4px; padding: 2px 3px; border-radius: 4px; box-shadow: none; font-size: 8px; line-height: 1.2; }
+      .bar-track { height: 5px; }
+      .bar-value-sub { display: block; font-size: 8px; }
+      .bar-pix { font-size: 7px; }
       .table-panel { padding: 0; overflow: visible; break-inside: auto; }
       .table-header { padding: 3px 4px; }
       .table-wrap { overflow: visible; }
@@ -1049,16 +1049,18 @@
       const max = Math.max(...data.map((item) => item.freight), 1);
       const svgNS = "http://www.w3.org/2000/svg";
       const width = Math.max(480, data.length * 82);
-      const height = 245;
+      const height = 280;
+      const chartBottom = 218;
+      const chartHeight = 170;
       const svg = document.createElementNS(svgNS, "svg");
       svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
-      svg.setAttribute("width", "100%");
+      svg.setAttribute("width", `${width}px`);
       svg.setAttribute("height", String(height));
       svg.setAttribute("role", "img");
       svg.setAttribute("aria-label", "Gráfico de frete e pagamentos por dia");
 
       [0, .5, 1].forEach((ratio) => {
-        const y = 185 - ratio * 145;
+        const y = chartBottom - ratio * chartHeight;
         const line = document.createElementNS(svgNS, "line");
         line.setAttribute("x1", "42");
         line.setAttribute("x2", String(width - 12));
@@ -1073,6 +1075,7 @@
         label.setAttribute("text-anchor", "end");
         label.setAttribute("fill", "#8794a5");
         label.setAttribute("font-size", "9");
+        label.setAttribute("font-weight", "700");
         label.textContent = currency.format(max * ratio).replace(",00", "");
         svg.append(label);
       });
@@ -1080,18 +1083,18 @@
       data.forEach((item, index) => {
         const center = 75 + index * ((width - 100) / Math.max(data.length, 1));
         const barWidth = Math.min(24, (width - 100) / Math.max(data.length, 1) * .28);
-        const freightHeight = item.freight / max * 145;
-        const payHeight = item.payment / max * 145;
+        const freightHeight = item.freight / max * chartHeight;
+        const payHeight = item.payment / max * chartHeight;
         const freightBar = document.createElementNS(svgNS, "rect");
         freightBar.setAttribute("x", String(center - barWidth - 2));
-        freightBar.setAttribute("y", String(185 - freightHeight));
+        freightBar.setAttribute("y", String(chartBottom - freightHeight));
         freightBar.setAttribute("width", String(barWidth));
         freightBar.setAttribute("height", String(freightHeight));
         freightBar.setAttribute("rx", "4");
         freightBar.setAttribute("fill", "#075fd2");
         const paymentBar = document.createElementNS(svgNS, "rect");
         paymentBar.setAttribute("x", String(center + 2));
-        paymentBar.setAttribute("y", String(185 - payHeight));
+        paymentBar.setAttribute("y", String(chartBottom - payHeight));
         paymentBar.setAttribute("width", String(barWidth));
         paymentBar.setAttribute("height", String(payHeight));
         paymentBar.setAttribute("rx", "4");
@@ -1102,10 +1105,11 @@
         paymentBar.append(title.cloneNode(true));
         const date = document.createElementNS(svgNS, "text");
         date.setAttribute("x", String(center));
-        date.setAttribute("y", "207");
+        date.setAttribute("y", "244");
         date.setAttribute("text-anchor", "middle");
         date.setAttribute("fill", "#718096");
         date.setAttribute("font-size", "10");
+        date.setAttribute("font-weight", "700");
         date.textContent = dateLabel(item.date);
         svg.append(freightBar, paymentBar, date);
       });
