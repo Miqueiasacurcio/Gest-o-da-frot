@@ -398,14 +398,13 @@
       grid-column: 1 / -1;
       grid-row: 3;
       display: grid;
-      grid-template-columns: minmax(0, 1.4fr) minmax(16px, 1fr) auto;
+      grid-template-columns: minmax(0, 1fr) auto;
       align-items: center;
       gap: 5px;
       min-width: 0;
     }
     .bar-pix { grid-column: 1; overflow-wrap: anywhere; color: var(--muted); font-size: 9px; font-weight: 500; }
-    .bar-separator { grid-column: 2; color: #9aa8bb; text-align: center; white-space: nowrap; }
-    .bar-payment { grid-column: 3; }
+    .bar-payment { grid-column: 2; }
 
     .table-panel { padding: 0; overflow: hidden; }
     .table-header { padding: 18px 19px 14px; }
@@ -1163,11 +1162,7 @@
           const pix = document.createElement("span");
           pix.className = "bar-pix";
           pix.textContent = `Pix: ${[...total.pixKeys].join(", ")}`;
-          const separator = document.createElement("span");
-          separator.className = "bar-separator";
-          separator.textContent = "-------";
-          separator.setAttribute("aria-hidden", "true");
-          paymentLine.append(pix, separator);
+          paymentLine.append(pix);
         }
         paymentLine.append(payment);
         row.append(deliveries, freight, paymentLine);
