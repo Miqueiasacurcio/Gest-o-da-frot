@@ -571,6 +571,7 @@
     </div>
     <div class="top-actions">
       <span class="updated" id="updatedAt">Carregando dados...</span>
+      <button class="button" id="loginButton" type="button"><span aria-hidden="true">🔒</span> Entrar</button>
       <button class="button" id="refreshButton" type="button"><span aria-hidden="true">↻</span> Atualizar</button>
       <label class="button" for="csvFile" title="Importar um arquivo CSV exportado da planilha">Importar CSV</label>
       <button class="button" id="pdfButton" type="button">Exportar PDF</button>
@@ -1397,6 +1398,9 @@
       render();
     });
     byId("refreshButton").addEventListener("click", loadSheet);
+    byId("loginButton").addEventListener("click", () => {
+      window.location.assign("/");
+    });
     byId("pdfButton").addEventListener("click", () => window.print());
     byId("csvFile").addEventListener("change", async (event) => {
       const file = event.target.files && event.target.files[0];
