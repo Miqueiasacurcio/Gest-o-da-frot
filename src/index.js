@@ -9,19 +9,33 @@ export default {
         });
       }
 
-      const response = await fetch(env.PLANILHA_CSV_URL, {
-        cf: {
-          cacheTtl: 60,
-        },
-      });
-
-      if (!response.ok) {
-        return new Response("Erro ao ler planilha", {
+      let response;
+      try {
+        response = await fetch(env.PLANILHA_CSV_URL, {
+          cf: {
+            cacheTtl: 60,
+          },
+        });
+      } catch {
+        return new Response("Não foi possível conectar à URL da planilha", {
           status: 502,
         });
       }
 
-      return new Response(await response.text(), {
+      if (!response.ok) {
+        return new Response(`A origem da planilha respondeu com HTTP ${response.status}`, {
+          status: 502,
+        });
+      }
+
+      const csv = await response.text();
+      if (/^\s*<(?:!doctype html|html)\b/i.test(csv)) {
+        return new Response("A origem retornou HTML em vez de CSV; confira a URL e o compartilhamento da planilha", {
+          status: 502,
+        });
+      }
+
+      return new Response(csv, {
         headers: {
           "content-type": "text/csv; charset=utf-8",
           "cache-control": "private, no-store",
