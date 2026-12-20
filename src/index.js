@@ -2,6 +2,15 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
+    if (
+      url.pathname.startsWith("/.git/") ||
+      url.pathname.startsWith("/.wrangler/") ||
+      url.pathname.startsWith("/src/") ||
+      ["/.assetsignore", "/.gitignore", "/wrangler.jsonc"].includes(url.pathname)
+    ) {
+      return new Response("Not Found", { status: 404 });
+    }
+
     if (url.pathname === "/api/dados") {
       if (!env.PLANILHA_CSV_URL) {
         return new Response("Configuração da planilha ausente", {
