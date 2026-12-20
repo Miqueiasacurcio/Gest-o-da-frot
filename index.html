@@ -30,7 +30,7 @@
         radial-gradient(ellipse at 12% 0%, #e9f0fa 0, transparent 28%),
         var(--canvas);
       color: var(--ink);
-    }
+    }J
 
     button, select, input { font: inherit; }
     button:focus-visible, select:focus-visible, a:focus-visible, .button:focus-within {
@@ -748,7 +748,6 @@
   <script>
     "use strict";
 
-    const CSV_URL = "https://docs.google.com/spreadsheets/d/1d8jfyH7mw-BOtoHbcPp4_ukBNnvwn9gqbmOs3cepRVQ/export?format=csv&gid=839808144";
     const state = {
       rows: [],
       startDate: "",
@@ -904,7 +903,10 @@
       setLoading(true);
       clearNotice();
       try {
-        const response = await fetch(CSV_URL, { cache: "no-store" });
+        const response = await fetch("/api/dados", {
+          cache: "no-store",
+          credentials: "same-origin"
+        });
         if (!response.ok) throw new Error(`A planilha respondeu com status ${response.status}.`);
         const rows = rowsFromCsv(await response.text());
         if (!rows.length) throw new Error("A planilha não contém viagens preenchidas.");
@@ -914,7 +916,7 @@
         byId("updatedAt").textContent = `Atualizado em ${new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date())}`;
       } catch (error) {
         byId("updatedAt").textContent = "Não foi possível carregar a planilha";
-        setNotice("Não consegui carregar a planilha automaticamente. Verifique se o compartilhamento permite acesso por link ou use “Importar CSV” com uma exportação da aba.", "error");
+        setNotice("Não consegui carregar a planilha automaticamente. Faça login pelo Cloudflare Access ou use “Importar CSV” com uma exportação da aba.", "error");
       } finally {
         setLoading(false);
       }
