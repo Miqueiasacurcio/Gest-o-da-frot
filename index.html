@@ -907,6 +907,18 @@
           cache: "no-store",
           credentials: "same-origin"
         });
+
+        const needsLogin =
+          response.status === 401 ||
+          response.status === 403 ||
+          (response.redirected && new URL(response.url).hostname.includes("cloudflareaccess.com")) ||
+          response.headers.get("content-type")?.includes("text/html");
+
+        if (needsLogin) {
+          window.location.assign("/");
+          return;
+        }
+
         if (!response.ok) throw new Error(`A planilha respondeu com status ${response.status}.`);
         const rows = rowsFromCsv(await response.text());
         if (!rows.length) throw new Error("A planilha não contém viagens preenchidas.");
